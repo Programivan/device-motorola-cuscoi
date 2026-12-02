@@ -1,0 +1,122 @@
+# Reference: <https://postmarketos.org/devicepkg>
+maintainer="Ivan <ivan@cuscoi.dev>"
+pkgname=device-motorola-cuscoi
+pkgdesc="Motorola Edge 50 Fusion"
+pkgver=1
+pkgrel=6
+url="https://github.com/Programivan/device-motorola-cuscoi"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck !strip !tracedeps"
+depends="
+	android-tools-avbtool
+	android-tools-mkbootimg
+	firmware-motorola-cuscoi
+	kmod
+	linux-motorola-cuscoi
+	lz4
+	make-dynpart-mappings
+	postmarketos-base
+	soc-qcom
+"
+makedepends="devicepkg-dev"
+subpackages="
+	$pkgname-openrc
+	$pkgname-phosh:_phosh
+	$pkgname-vulkan:_vulkan
+"
+install="$pkgname-openrc.post-install"
+source="
+	20-cuscoi-env.sh
+	20-cuscoi.conf
+	60-kgsl.rules
+	bt-up
+	cuscoi-avb-footer.sh
+	cuscoi-fw.files
+	cuscoi-hw.initd
+	cuscoi-stage1-init.sh
+	cuscoi-stage1.modules
+	https://github.com/Programivan/device-motorola-cuscoi/releases/download/v1.0-cuscoi/cuscoi-userspace-assets.tar.gz
+	deviceinfo
+	initfs-hook.sh
+	kernel-cmdline.conf
+	modprobe.conf
+	modules-initfs
+	phoc.ini
+"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+
+	install -Dm644 "$srcdir"/60-kgsl.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/60-kgsl.rules
+	install -Dm644 "$srcdir"/cuscoi-fw.files \
+		"$pkgdir"/usr/share/mkinitfs/files/90-$pkgname-fw.files
+	install -Dm755 "$srcdir"/cuscoi-avb-footer.sh \
+		"$pkgdir"/usr/share/mkinitfs/cuscoi-avb-footer.sh
+	install -Dm755 "$srcdir"/cuscoi-stage1-init.sh \
+		"$pkgdir"/usr/share/mkinitfs/cuscoi-stage1-init.sh
+	install -Dm644 "$srcdir"/cuscoi-stage1.modules \
+		"$pkgdir"/usr/share/mkinitfs/cuscoi-stage1.modules
+	install -Dm644 "$srcdir"/kernel-cmdline.conf \
+		"$pkgdir"/usr/share/mkinitfs/cuscoi-cmdline.conf
+	install -Dm755 "$srcdir"/bt-up \
+		"$pkgdir"/usr/bin/bt-up
+	install -Dm644 "$srcdir"/20-cuscoi.conf \
+		"$pkgdir"/usr/lib/environment.d/20-cuscoi.conf
+	install -Dm644 "$srcdir"/20-cuscoi-env.sh \
+		"$pkgdir"/etc/profile.d/20-cuscoi-env.sh
+}
+
+openrc() {
+	default_openrc
+	install -Dm755 "$srcdir"/cuscoi-hw.initd \
+		"$subpkgdir"/etc/init.d/cuscoi-hw
+}
+
+_phosh() {
+	install_if="$pkgname=$pkgver-r$pkgrel postmarketos-ui-phosh"
+	replaces="phosh"
+
+	install -Dm644 "$srcdir"/phoc.ini \
+		"$subpkgdir"/usr/share/phosh/phoc.ini
+
+	mkdir -p "$subpkgdir"/usr/share/icons
+	cp -a "$srcdir"/cuscoi-userspace-assets/usr/share/icons/no-cursor \
+		"$subpkgdir"/usr/share/icons/no-cursor
+	chown -hR 0:0 "$subpkgdir"
+}
+
+_vulkan() {
+	install_if="$pkgname=$pkgver-r$pkgrel postmarketos-base-ui"
+	pkgdesc="Mesa Turnip KGSL Vulkan driver for Motorola Edge 50 Fusion"
+	depends="libx11 libxcb vulkan-loader zlib zstd-libs"
+
+	install -Dm755 "$srcdir"/cuscoi-userspace-assets/usr/lib/libvulkan_turnip_kgsl.so \
+		"$subpkgdir"/usr/lib/libvulkan_turnip_kgsl.so
+	install -Dm644 "$srcdir"/cuscoi-userspace-assets/usr/share/vulkan/icd.d/turnip_kgsl.json \
+		"$subpkgdir"/usr/share/vulkan/icd.d/turnip_kgsl.json
+}
+
+sha512sums="
+136dcc3be4879a3522e9aa59fcf2e30e4f2eda1d6d301a05666b09df297e6b2a1bd9bb631c2e06905fdb00ed1d668bde9bdc97cf7bb29555ebc2a3a9d8b01c40  20-cuscoi-env.sh
+23a79b61b858b0f49f010ca2d37332a8100c70f3be73aa1e1cacbb03e1bd13be30ea0d87de65bab99f2dadd3871009245dc556d005cc440e6bc542c8fc7829c1  20-cuscoi.conf
+9b2e20c4717a9e3038eebead9ad1c37178f74d4a0ae48b5bf48a12f094845527b54f0f673e27ee0de2d6eb4cddf64c3ec6555e91d66dfdd38738b45c9d807e17  60-kgsl.rules
+529463dd38d909e0d3bb3dd49d5bb82cb4511204ae97ea22732cffa21ee6b2b9cbe6c75db925663147f65b6ac7aca0e261b29dfe49a5aa037f2dd890eb0b42fe  bt-up
+8e322d98144a68559e829ca324f608e3c8ae51263201170d517c3390a666da24844a48be2815e2c40e1a0441ed26dbdf13043abf5d86ccd3ba80bbba37f7aa1b  cuscoi-avb-footer.sh
+1d21a0c5b56f8ed0162103aced7dc5b1dd18b8f88a117398a975e5a538c9dfaa52abe6d045c65045335f9151adc6c9ed21864371072f3a70911a2df507fb8d6d  cuscoi-fw.files
+1d852e646102cca0ef21021150aa3b5d76bb59b1fc53b2d835070df31d03168970094ea4c301e35776844a031526e11fc455633717c79851a3bd88cc590accd1  cuscoi-hw.initd
+22ee6e703d2932e2149ce6f0ff050d0cbf14b1e7958381210810ce043785daea9eb33b66cd25f301c09efd5c93177062875639786fbd1744a8f55c0333866107  cuscoi-stage1-init.sh
+ecbe87e7b4ea97afb35e0c4443daa4c34c6128bdbe23ca58028afa9d4b212d9b0e54117232a0a1f6824ae90e36386c734f0929ef48b46856fa0c5df258d2260d  cuscoi-stage1.modules
+ec853ab06341b1e0aaf702b8396594bb66fa7aa436a1e97a5600911d30cd5d07195ebf08aac0a297a844316c4e8d537caecabd9952d666ae67da008e972707b5  cuscoi-userspace-assets.tar.gz
+abdb44625a6748d917366be1437afbddcbc286abbe5ee243e1f390a0e5265fea56ad07189577f9a4a836362c06a0d88e350f13ad9882740d17eddb3f741f16d2  deviceinfo
+44a038754f46645693e9c759f8c41a1751db1d6bc6aa29c6a44a311cd64985e0a0add2ef16c29ddde930f7194b8e513d5afcc1e3e95244d4dc25626bd627df8e  initfs-hook.sh
+8f7e93b7904dcdd26baf7817700cdda6181d6a5311aa40c6cf41760223ba4c4d07745ec516b6c48922fa4d0cbea121d2887d42821815b940e933396b29958053  kernel-cmdline.conf
+ced4acc1408dcba21f4f7e45248dff059358de228cd14f209d85a6c0c6ec89f4182f2c49e89158994b5bb315e98202415055177068a74f77d916ab93dda5511a  modprobe.conf
+c93f6fb20e29af53efef14a5e9ebc4fe800257ee78edf45078e12000a395d7e3508b3c236b6b2ab18868c09e0172e63806cf2aff5f1cff8a8e25cff64717126e  modules-initfs
+2587c615e0a5b01bb7295ee05500c534cda8d816bfc464d16bb7f830e3df41637331bf29bfc57e2b603d822e4e91ef2419cc2b7d0f67a15a51fa630e2049a59d  phoc.ini
+"

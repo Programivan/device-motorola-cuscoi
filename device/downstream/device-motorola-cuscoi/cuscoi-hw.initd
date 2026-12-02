@@ -1,0 +1,111 @@
+#!/sbin/openrc-run
+
+name="cuscoi-hw"
+description="Motorola Edge 50 Fusion (cuscoi) firmware mounts, DSP/Wi-Fi/GPU/Audio/BT bringup"
+
+depend() {
+	need localmount
+	after udev udev-settle modules
+	before greetd networkmanager bluetoothd alsa
+}
+
+_mount_part() {
+	local label="$1"
+	local target="$2"
+	local dev="/dev/disk/by-partlabel/$label"
+
+	[ -e "$dev" ] || return 1
+	mkdir -p "$target"
+	if ! mountpoint -q "$target" 2>/dev/null; then
+		mount -o ro "$dev" "$target" 2>/dev/null || return 1
+	fi
+	return 0
+}
+
+start() {
+	ebegin "Initializing Motorola cuscoi hardware"
+
+	local slot=""
+	local arg
+	for arg in $(cat /proc/cmdline 2>/dev/null); do
+		case "$arg" in
+			androidboot.slot_suffix=_a|androidboot.slot_suffix=_b)
+				slot="${arg#androidboot.slot_suffix=}"
+				;;
+		esac
+	done
+
+	local s
+	for s in "$slot" _a _b; do
+		[ -n "$s" ] || continue
+		if [ -e "/dev/disk/by-partlabel/modem${s}" ]; then
+			slot="$s"
+			break
+		fi
+	done
+
+	if [ -n "$slot" ]; then
+		_mount_part "modem${slot}" /vendor/firmware_mnt || true
+		_mount_part "bluetooth${slot}" /vendor/bt_firmware || true
+		_mount_part "dsp${slot}" /vendor/dsp || true
+	fi
+
+	# Ensure kernel firmware loader finds vendor partitions + packaged /lib/firmware
+	if [ -w /sys/module/firmware_class/parameters/path ]; then
+		printf '%s' "/vendor/firmware_mnt/image,/vendor/bt_firmware/image,/vendor/dsp/image,/lib/firmware" \
+			> /sys/module/firmware_class/parameters/path 2>/dev/null || true
+	fi
+
+	# Load zram, touch, GPU (KGSL), ADSP/remoteproc, battery charger, Wi-Fi, BT, and Audio DLKMs
+	local m
+	for m in \
+		touchscreen_mmi goodix_brl_mmi focaltech_v3_4 \
+		zsmalloc zram \
+		qti_battery_charger charger-ulog-glink \
+		adsp_loader_dlkm msm_kgsl \
+		icnss2 qca_cld3_adrastea \
+		slimbus slim-qcom-ngd-ctrl bt_fm_slim btpower btqca msm_geni_serial hci_uart \
+		audpkt_ion_dlkm audio_pkt_dlkm snd_event_dlkm gpr_dlkm spf_core_dlkm \
+		audio_prm_dlkm q6_notifier_dlkm q6_pdr_dlkm q6_dlkm stub_dlkm \
+		pinctrl_lpi_dlkm swr_dlkm swr_ctrl_dlkm swr_dmic_dlkm \
+		wcd_core_dlkm mbhc_dlkm wcd9xxx_dlkm wcd937x_dlkm wcd937x_slave_dlkm \
+		wcd938x_dlkm wcd938x_slave_dlkm wsa881x_dlkm wsa883x_dlkm \
+		lpass_cdc_dlkm lpass_cdc_rx_macro_dlkm lpass_cdc_tx_macro_dlkm \
+		lpass_cdc_va_macro_dlkm lpass_cdc_wsa_macro_dlkm lpass_cdc_wsa2_macro_dlkm \
+		fsa4480-i2c fs19xx_dlkm aw87xxx_dlkm aw882xx_dlkm machine_dlkm
+	do
+		modprobe -q "$m" 2>/dev/null || true
+	done
+
+	# Boot ADSP and WPSS subsystems via sysfs triggers
+	[ -w /sys/kernel/boot_adsp/boot ] && echo 1 > /sys/kernel/boot_adsp/boot 2>/dev/null || true
+	[ -w /sys/kernel/wpss_boot/boot ] && echo 1 > /sys/kernel/wpss_boot/boot 2>/dev/null || true
+
+	# Lock Adreno A710 (KGSL) to 940 MHz performance level when exposed
+	if [ -d /sys/class/kgsl/kgsl-3d0/devfreq ]; then
+		echo performance > /sys/class/kgsl/kgsl-3d0/devfreq/governor 2>/dev/null || true
+		echo 0 > /sys/class/kgsl/kgsl-3d0/min_pwrlevel 2>/dev/null || true
+		echo 0 > /sys/class/kgsl/kgsl-3d0/max_pwrlevel 2>/dev/null || true
+		echo 0 > /sys/class/kgsl/kgsl-3d0/thermal_pwrlevel 2>/dev/null || true
+	fi
+
+	# Ensure greetd/phoc inherits pixman renderer and cursor settings on OpenRC
+	if [ -f /etc/conf.d/greetd ] && ! grep -q '^export WLR_RENDERER=' /etc/conf.d/greetd 2>/dev/null; then
+		cat <<'EOF' >> /etc/conf.d/greetd
+
+# Motorola cuscoi simpledrm compositor defaults
+export WLR_RENDERER=pixman
+export WLR_RENDERER_ALLOW_SOFTWARE=1
+export XCURSOR_THEME=no-cursor
+export XCURSOR_SIZE=1
+export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/turnip_kgsl.json
+EOF
+	fi
+
+	# Best-effort Bluetooth firmware symlinks & HCI UART bringup (non-fatal)
+	if [ -x /usr/bin/bt-up ]; then
+		/usr/bin/bt-up >/var/log/bt-up.log 2>&1 || true
+	fi
+
+	eend 0
+}

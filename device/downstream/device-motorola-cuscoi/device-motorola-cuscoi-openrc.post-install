@@ -1,0 +1,3 @@
+#!/bin/sh
+rc-update add cuscoi-hw boot
+exit 0

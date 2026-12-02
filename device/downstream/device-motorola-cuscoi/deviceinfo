@@ -1,0 +1,43 @@
+# Reference: <https://postmarketos.org/deviceinfo>
+# Please use double quotes only. You can source this file in shell
+# scripts.
+
+deviceinfo_format_version="0"
+deviceinfo_name="Motorola Edge 50 Fusion"
+deviceinfo_manufacturer="Motorola"
+deviceinfo_codename="motorola-cuscoi"
+deviceinfo_year="2024"
+deviceinfo_dtb="qcom/parrot-cuscoi"
+deviceinfo_append_dtb="false"
+deviceinfo_arch="aarch64"
+
+# Device related
+deviceinfo_chassis="handset"
+deviceinfo_drm="true"
+deviceinfo_getty="ttyMSM0;115200"
+deviceinfo_zram_swap_algo="zstd"
+
+# Bootloader & Dual-boot related:
+#   Slot A: Nura / postmarketOS (boot_a, vendor_boot_a, rootfs inside super/system_a)
+#   Slot B: Stock/PixelOS Android + userdata (protected via partition_blacklist)
+deviceinfo_flash_method="fastboot"
+deviceinfo_generate_bootimg="true"
+deviceinfo_header_version="4"
+deviceinfo_flash_pagesize="4096"
+deviceinfo_create_initfs_extra="true"
+deviceinfo_initfs_compression="lz4"
+deviceinfo_mkinitfs_postprocess="/usr/share/mkinitfs/cuscoi-avb-footer.sh"
+deviceinfo_bootimg_custom_args="--os_version 16.0.0 --os_patch_level 2026-06 --base 0x00000000 --kernel_offset 0x00008000 --ramdisk_offset 0x01000000 --tags_offset 0x00000100 --dtb_offset 0x01f00000"
+deviceinfo_rootfs_image_sector_size="4096"
+deviceinfo_boot_size="216"
+deviceinfo_rootfs_image_max_size="2552"
+deviceinfo_super_partitions=""
+deviceinfo_flash_fastboot_partition_kernel="boot_a"
+deviceinfo_flash_fastboot_partition_init_boot="init_boot_a"
+deviceinfo_flash_fastboot_partition_vendor_boot=""
+deviceinfo_flash_fastboot_partition_rootfs="system_a"
+deviceinfo_partition_blacklist="userdata,boot_b,init_boot_b,vendor_boot_a,vendor_boot_b,system_b"
+deviceinfo_flash_sparse="true"
+
+# USB networking in initramfs
+deviceinfo_usb_network_function="ncm.usb0"

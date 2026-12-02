@@ -1,0 +1,7 @@
+/usr/lib/firmware/goodix_firmware_spi.bin:/lib/firmware/postmarketos/goodix_firmware_spi.bin
+/usr/lib/firmware/goodix_cfg_group_spi.bin:/lib/firmware/postmarketos/goodix_cfg_group_spi.bin
+/usr/lib/firmware/goodix-csot-gt9916-24020202-65bcaea5-cuscoi.bin:/lib/firmware/postmarketos/goodix-csot-gt9916-24020202-65bcaea5-cuscoi.bin
+/usr/lib/firmware/csot_goodix_cfg_group.bin:/lib/firmware/postmarketos/csot_goodix_cfg_group.bin
+/usr/share/mkinitfs/cuscoi-stage1-init.sh:/init
+/usr/share/mkinitfs/cuscoi-stage1-init.sh:/pmos_init
+/sbin/dmsetup

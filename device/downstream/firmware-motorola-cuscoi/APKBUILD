@@ -1,0 +1,21 @@
+maintainer="Ivan <ivan@cuscoi.dev>"
+pkgname=firmware-motorola-cuscoi
+pkgver=20261201
+pkgrel=0
+pkgdesc="Firmware for Motorola Edge 50 Fusion (Goodix touch, Adreno A710 GPU, Adrastea Wi-Fi, FS19xx)"
+url="https://github.com/Programivan/device-motorola-cuscoi"
+arch="aarch64"
+license="proprietary"
+options="!check !strip !archcheck !tracedeps pmb:cross-native"
+source="https://github.com/Programivan/device-motorola-cuscoi/releases/download/v1.0-cuscoi/$pkgname-$pkgver.tar.gz"
+builddir="$srcdir/$pkgname-$pkgver"
+
+package() {
+	mkdir -p "$pkgdir/usr/lib/firmware"
+	cp -a "$builddir"/* "$pkgdir/usr/lib/firmware/"
+	chown -hR 0:0 "$pkgdir"
+}
+
+sha512sums="
+606731fc109f665fd310e2ab219828aedd0d214774fecf844941e4334a9c0435d9216d8407cd71dece78aa78ded406a8e71ecfc0c43ba66ff0ceaafcd9200bdc  firmware-motorola-cuscoi-20261201.tar.gz
+"

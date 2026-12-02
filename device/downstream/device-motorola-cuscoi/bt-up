@@ -1,0 +1,73 @@
+#!/bin/sh
+set -e
+
+# Ensure QCA BT firmware symlinks exist under /lib/firmware/qca
+mkdir -p /lib/firmware/qca
+for fwdir in /vendor/bt_firmware/image /vendor/bt_firmware /vendor/firmware_mnt/image /vendor/firmware; do
+	if [ -d "$fwdir" ]; then
+		for fw in "$fwdir"/crbtfw* "$fwdir"/crnv* "$fwdir"/msbtfw* "$fwdir"/msnv* "$fwdir"/htbtfw* "$fwdir"/htnv* "$fwdir"/rampatch_* "$fwdir"/nvm_*; do
+			[ -f "$fw" ] || continue
+			[ -e "/lib/firmware/qca/${fw##*/}" ] || ln -s "$fw" "/lib/firmware/qca/${fw##*/}" 2>/dev/null || true
+		done
+	fi
+done
+
+# Unblock Bluetooth via Linux rfkill (triggers btpower_toggle_radio -> powers WCN3990)
+if command -v rfkill >/dev/null 2>&1; then
+	rfkill unblock bluetooth 2>/dev/null || true
+else
+	for rf in /sys/class/rfkill/rfkill*; do
+		[ -f "$rf/type" ] || continue
+		if [ "$(cat "$rf/type" 2>/dev/null)" = "bluetooth" ] && [ -w "$rf/soft" ]; then
+			echo 0 > "$rf/soft" 2>/dev/null || true
+		fi
+	done
+fi
+
+sleep 0.3
+
+# Ensure /dev/ttyHS* exists if msm_geni_serial created it
+command -v udevadm >/dev/null 2>&1 && udevadm settle --timeout=2 2>/dev/null || true
+BT_TTY=""
+for t in /dev/ttyHS0 /dev/ttyHS1 /dev/ttyHS2; do
+	if [ -c "$t" ]; then
+		BT_TTY="$t"
+		break
+	fi
+done
+
+if [ -z "$BT_TTY" ]; then
+	echo "bt-up: no /dev/ttyHS* UART device found" >&2
+	exit 1
+fi
+
+# Attach hci_uart (QCA protocol) if hci0 is not already registered
+if [ ! -d /sys/class/bluetooth/hci0 ]; then
+	if command -v btattach >/dev/null 2>&1; then
+		btattach -B "$BT_TTY" -P qca >/var/log/btattach.log 2>&1 &
+	elif command -v hciattach >/dev/null 2>&1; then
+		hciattach -n "$BT_TTY" qca 3000000 flow >/var/log/btattach.log 2>&1 &
+	else
+		echo "bt-up: neither btattach nor hciattach found" >&2
+		exit 1
+	fi
+
+	_i=0
+	while [ "$_i" -lt 25 ]; do
+		[ -d /sys/class/bluetooth/hci0 ] && break
+		sleep 0.2
+		_i=$((_i + 1))
+	done
+fi
+
+if [ -d /sys/class/bluetooth/hci0 ]; then
+	if command -v btmgmt >/dev/null 2>&1; then
+		btmgmt --index 0 power on >/dev/null 2>&1 || true
+	elif command -v hciconfig >/dev/null 2>&1; then
+		hciconfig hci0 up >/dev/null 2>&1 || true
+	fi
+	echo "Bluetooth ready on $BT_TTY (hci0 up)."
+else
+	echo "bt-up: hci0 did not appear after 5s; see /var/log/btattach.log and dmesg" >&2
+	exit 1
+fi

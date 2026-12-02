@@ -1,0 +1,33 @@
+maintainer="Ivan <ivan@cuscoi.dev>"
+_flavor="motorola-cuscoi"
+pkgname=linux-$_flavor
+pkgver=6.6.118
+pkgrel=2
+pkgdesc="Motorola Edge 50 Fusion (cuscoi) Android GKI 6.6.118 kernel + vendor DLKM modules"
+arch="aarch64"
+url="https://github.com/Programivan/linux-motorola-cuscoi"
+license="GPL-2.0-only"
+options="!strip !check !tracedeps pmb:cross-native !pmb:kconfigcheck"
+source="
+	https://github.com/Programivan/linux-motorola-cuscoi/releases/download/v$pkgver-cuscoi/linux-$_flavor-$pkgver.tar.gz
+	config-$_flavor.$arch
+"
+builddir="$srcdir/$pkgname-$pkgver"
+
+package() {
+	install -Dm644 "$builddir/vmlinuz" \
+		"$pkgdir/boot/vmlinuz"
+	install -Dm644 "$builddir/kernel.release" \
+		"$pkgdir/usr/share/kernel/$_flavor/kernel.release"
+	install -Dm644 "$builddir/dtbs/qcom/parrot-cuscoi.dtb" \
+		"$pkgdir/boot/dtbs/qcom/parrot-cuscoi.dtb"
+
+	mkdir -p "$pkgdir/usr/lib/modules"
+	cp -a "$builddir/modules/"* "$pkgdir/usr/lib/modules/"
+	chown -hR 0:0 "$pkgdir"
+}
+
+sha512sums="
+54c2b45ba4d3885a9c2e6ce08a41a3c28ac9e71d06c188fa0bb04d418ba3cc791bb8609989b62503c227c7aa124674ab9a4cecb8185c44e9ba362b2581f1435c  linux-motorola-cuscoi-6.6.118.tar.gz
+3c031b23bb37e7f63478492b30c75b05f59a19d57e150fe0ef13f50cadabffc6e7333694e69a45ed71294b41b8e195dcc74404169180225bc4f6fb87c269295f  config-motorola-cuscoi.aarch64
+"
